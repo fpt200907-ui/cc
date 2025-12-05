@@ -56,7 +56,6 @@ const loadPlugins = () => {
 };
 
 let emoteTypes = [];
-let cachedMoveDir = { x: 0, y: 0 };
 
 const findNetworkHandler = () =>
   Object.getOwnPropertyNames(gameManager.game.__proto__).find(
@@ -85,28 +84,6 @@ const applyAutoFire = (packet) => {
   if (!autoFireEnabled) return;
   packet.shootStart = true;
   packet.shootHold = true;
-};
-
-const applyMobileMovement = (packet) => {
-  if (!settings.mobileMovement_.enabled_) return;
-
-  const moveX = (packet.moveRight ? 1 : 0) + (packet.moveLeft ? -1 : 0);
-  const moveY = (packet.moveDown ? -1 : 0) + (packet.moveUp ? 1 : 0);
-
-  if (moveX !== 0 || moveY !== 0) {
-    packet.touchMoveActive = true;
-    packet.touchMoveLen = true;
-
-    cachedMoveDir.x += ((moveX - cachedMoveDir.x) * settings.mobileMovement_.smooth_) / 1000;
-    cachedMoveDir.y += ((moveY - cachedMoveDir.y) * settings.mobileMovement_.smooth_) / 1000;
-
-    packet.touchMoveDir.x = cachedMoveDir.x;
-    packet.touchMoveDir.y = cachedMoveDir.y;
-    return;
-  }
-
-  cachedMoveDir.x = 0;
-  cachedMoveDir.y = 0;
 };
 
 const applyAimMovement = (packet) => {
@@ -232,7 +209,6 @@ const setupInputOverride = () => {
       }
 
       applyAutoFire(payload);
-      applyMobileMovement(payload);
       applyAimMovement(payload);
       applyAimTransitionSafety(payload);
 

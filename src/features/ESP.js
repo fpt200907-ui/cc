@@ -21,18 +21,20 @@ const calculateGunPosition = (playerPos, direction, weapon) => {
 };
 
 const COLORS = {
-  GREEN_: 0x399d37,
-  BLUE_: 0x3a88f4,
-  RED_: 0xdc3734,
+  GREEN_: 0x6edb72,
+  BLUE_: 0x00d9ff,
+  RED_: 0xff3366,
   WHITE_: 0xffffff,
+  YELLOW_: 0xffd700,
+  DOWNED_: 0xffaa00,
 };
 
 const GRENADE_COLORS = {
-  DEFAULT_: 0xff9900,
-  SMOKE_: 0xaaaaaa,
-  FRAG_: 0xff5500,
+  DEFAULT_: 0xffa500,
+  SMOKE_: 0x888888,
+  FRAG_: 0xff4444,
   MIRV_: 0xff0000,
-  MARTYR_: 0xee3333,
+  MARTYR_: 0xff1111,
 };
 
 const graphicsCache = {};
@@ -171,15 +173,15 @@ const drawFlashlight = (
   let finalColor = color;
   let finalOpacity = opacity;
   if (!isLocalPlayer) {
-    finalColor = 0xff0000;
-    finalOpacity = opacity * 1.2;
+    finalColor = COLORS.RED_;
+    finalOpacity = opacity * 1.3;
   } else {
-    finalOpacity = opacity * 0.75;
+    finalOpacity = opacity * 0.8;
   }
 
   if (isLocalPlayer) {
-    const underlayColor = 0xaaaaaa;
-    graphics.beginFill(underlayColor, opacity * 1.5);
+    const underlayColor = 0x00d9ff;
+    graphics.beginFill(underlayColor, opacity * 1.2);
     graphics.moveTo(center.x, center.y);
     graphics.arc(
       center.x,
@@ -219,6 +221,61 @@ const drawFlashlight = (
   graphics.endFill();
 };
 
+function renderPlayerBoxes(localPlayer, players, graphics) {
+  const playerX = localPlayer[translations.pos_].x;
+  const playerY = localPlayer[translations.pos_].y;
+  const playerTeam = findTeam(localPlayer);
+  const isLocalOnBypassLayer = isBypassLayer(localPlayer.layer);
+  const localLayer = getLocalLayer(localPlayer);
+  const configKey = translations.config_;
+  const gameConfig = configKey ? gameManager.game?.[configKey] : null;
+  const basePlayerRadius = gameConfig?.player?.radius ?? 1;
+
+  players.forEach((player) => {
+    if (
+      !player.active ||
+      player[translations.netData_][translations.dead_] ||
+      localPlayer.__id === player.__id
+    )
+      return;
+
+    const team = findTeam(player);
+    const isOnEffectiveLayer = meetsLayerCriteria(player.layer, localLayer, isLocalOnBypassLayer);
+    const isDowned = player.downed;
+
+    let boxColor = COLORS.BLUE_;
+    let boxAlpha = 0.5;
+    let boxWidth = 4;
+
+    if (team === playerTeam) {
+      boxColor = COLORS.BLUE_;
+      boxAlpha = 0.45;
+    } else if (isOnEffectiveLayer && !isDowned) {
+      boxColor = COLORS.RED_;
+      boxAlpha = 0.7;
+      boxWidth = 4;
+    } else if (isDowned) {
+      boxColor = COLORS.DOWNED_;
+      boxAlpha = 0.4;
+      boxWidth = 3;
+    } else {
+      boxColor = COLORS.WHITE_;
+      boxAlpha = 0.3;
+    }
+
+    const netData = player[translations.netData_];
+    const scale = typeof netData.m_scale === 'number' ? netData.m_scale : 1;
+    const radius = typeof player.m_rad === 'number' ? player.m_rad : basePlayerRadius * scale;
+    const boxSize = radius * 2 * 16;
+
+    const screenX = (player[translations.pos_].x - playerX) * 16;
+    const screenY = (playerY - player[translations.pos_].y) * 16;
+
+    graphics.lineStyle(boxWidth, boxColor, boxAlpha);
+    graphics.drawRect(screenX - boxSize / 2, screenY - boxSize / 2, boxSize, boxSize);
+  });
+}
+
 function renderPlayerLines(localPlayer, players, graphics) {
   const playerX = localPlayer[translations.pos_].x;
   const playerY = localPlayer[translations.pos_].y;
@@ -237,14 +294,28 @@ function renderPlayerLines(localPlayer, players, graphics) {
     const team = findTeam(player);
     const isOnEffectiveLayer = meetsLayerCriteria(player.layer, localLayer, isLocalOnBypassLayer);
     const isDowned = player.downed;
-    const lineColor =
-      team === playerTeam
-        ? COLORS.BLUE_
-        : isOnEffectiveLayer && !isDowned
-          ? COLORS.RED_
-          : COLORS.WHITE_;
+    
+    let lineColor = COLORS.BLUE_;
+    let lineAlpha = 0.55;
+    let lineWidth = 2.5;
+    
+    if (team === playerTeam) {
+      lineColor = COLORS.BLUE_;
+      lineAlpha = 0.5;
+    } else if (isOnEffectiveLayer && !isDowned) {
+      lineColor = COLORS.RED_;
+      lineAlpha = 0.65;
+      lineWidth = 3;
+    } else if (isDowned) {
+      lineColor = COLORS.DOWNED_;
+      lineAlpha = 0.4;
+      lineWidth = 2;
+    } else {
+      lineColor = COLORS.WHITE_;
+      lineAlpha = 0.3;
+    }
 
-    graphics.lineStyle(2, lineColor, 0.45);
+    graphics.lineStyle(lineWidth, lineColor, lineAlpha);
     graphics.moveTo(0, 0);
     graphics.lineTo(
       (player[translations.pos_].x - playerX) * 16,
@@ -268,16 +339,24 @@ function renderGrenadeZones(localPlayer, graphics) {
 
   grenades.forEach((grenade) => {
     const effectiveMatch = meetsLayerCriteria(grenade.layer, playerLayer, isLocalOnBypassLayer);
-    const opacity = effectiveMatch ? 0.1 : 0.2;
-    const fillColor = effectiveMatch ? COLORS.RED_ : COLORS.WHITE_;
+    const fillOpacity = effectiveMatch ? 0.15 : 0.08;
+    const lineOpacity = effectiveMatch ? 0.6 : 0.3;
+    const fillColor = effectiveMatch ? COLORS.RED_ : COLORS.YELLOW_;
     const radius = 13 * 16;
+    const screenX = (grenade.pos.x - playerX) * 16;
+    const screenY = (playerY - grenade.pos.y) * 16;
 
-    graphics.beginFill(fillColor, opacity);
-    graphics.drawCircle((grenade.pos.x - playerX) * 16, (playerY - grenade.pos.y) * 16, radius);
+    graphics.beginFill(fillColor, fillOpacity);
+    graphics.drawCircle(screenX, screenY, radius);
     graphics.endFill();
 
-    graphics.lineStyle(2, 0x000000, 0.2);
-    graphics.drawCircle((grenade.pos.x - playerX) * 16, (playerY - grenade.pos.y) * 16, radius);
+    graphics.lineStyle(2.5, fillColor, lineOpacity);
+    graphics.drawCircle(screenX, screenY, radius);
+    
+    if (effectiveMatch) {
+      graphics.lineStyle(1.5, fillColor, lineOpacity * 0.5);
+      graphics.drawCircle(screenX, screenY, radius * 0.7);
+    }
   });
 }
 
@@ -356,7 +435,7 @@ function renderGrenadeTrajectory(localPlayer, graphics) {
     lineColor = GRENADE_COLORS.MARTYR_;
   }
 
-  graphics.lineStyle(3, lineColor, 0.7);
+  graphics.lineStyle(3.5, lineColor, 0.8);
   graphics.moveTo(0, 0);
   graphics.lineTo((endX - playerX) * 16, (playerY - endY) * 16);
 
@@ -365,12 +444,15 @@ function renderGrenadeTrajectory(localPlayer, graphics) {
 
   if (explosionType && gameObjects[explosionType]) {
     const radius = (gameObjects[explosionType].rad.max + 1) * 16;
-    graphics.beginFill(lineColor, 0.2);
+    graphics.beginFill(lineColor, 0.25);
     graphics.drawCircle((endX - playerX) * 16, (playerY - endY) * 16, radius);
     graphics.endFill();
 
-    graphics.lineStyle(2, lineColor, 0.4);
+    graphics.lineStyle(3, lineColor, 0.55);
     graphics.drawCircle((endX - playerX) * 16, (playerY - endY) * 16, radius);
+    
+    graphics.lineStyle(1.5, lineColor, 0.3);
+    graphics.drawCircle((endX - playerX) * 16, (playerY - endY) * 16, radius * 0.8);
   }
 }
 
@@ -623,10 +705,11 @@ function renderBulletTrajectory(localPlayer, graphics) {
   );
 
   const hitPlayer = segments.some((segment) => segment.hitPlayer);
-  const trajectoryColor = hitPlayer ? COLORS.RED_ : 0xff00ff;
-  const trajectoryWidth = hitPlayer ? 2 : 1;
+  const trajectoryColor = hitPlayer ? COLORS.RED_ : 0x00ff88;
+  const trajectoryWidth = hitPlayer ? 3 : 2.5;
+  const trajectoryAlpha = hitPlayer ? 0.8 : 0.6;
 
-  graphics.lineStyle(trajectoryWidth, trajectoryColor, 0.5);
+  graphics.lineStyle(trajectoryWidth, trajectoryColor, trajectoryAlpha);
 
   for (const segment of segments) {
     const startScreen = {
@@ -640,6 +723,24 @@ function renderBulletTrajectory(localPlayer, graphics) {
 
     graphics.moveTo(startScreen.x, startScreen.y);
     graphics.lineTo(endScreen.x, endScreen.y);
+  }
+  
+  if (hitPlayer) {
+    graphics.lineStyle(1.5, trajectoryColor, 0.4);
+    for (const segment of segments) {
+      if (segment.hitPlayer) {
+        const startScreen = {
+          x: (segment.start.x - playerPos.x) * 16,
+          y: (playerPos.y - segment.start.y) * 16,
+        };
+        const endScreen = {
+          x: (segment.end.x - playerPos.x) * 16,
+          y: (playerPos.y - segment.end.y) * 16,
+        };
+        graphics.moveTo(startScreen.x, startScreen.y);
+        graphics.lineTo(endScreen.x, endScreen.y);
+      }
+    }
   }
 }
 
@@ -678,6 +779,12 @@ function renderESP() {
     const players = gameManager.game[translations.playerBarn_].playerPool[translations.pool_];
 
     if (!pixi || !localPlayer || !localPlayer.container || !gameManager.game?.initialized) return;
+
+    const boxGraphics = getGraphics(localPlayer.container, 'playerBoxes');
+    boxGraphics.clear();
+    if (settings.esp_.enabled_ && settings.esp_.boxes_) {
+      renderPlayerBoxes(localPlayer, players, boxGraphics);
+    }
 
     const lineGraphics = getGraphics(localPlayer.container, 'playerLines');
     lineGraphics.clear();

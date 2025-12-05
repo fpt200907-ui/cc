@@ -24,8 +24,8 @@ const state = {
   lastTargetScreenPos_: null,
 };
 
-const AIM_SMOOTH_DISTANCE_PX = 6;
-const AIM_SMOOTH_ANGLE = Math.PI / 90;
+const AIM_SMOOTH_DISTANCE_PX = 4; // Reduced from 6 for more precise aiming
+const AIM_SMOOTH_ANGLE = Math.PI / 120; // Reduced from 90 for smoother tracking
 const MELEE_ENGAGE_DISTANCE = 5.5;
 
 const computeAimAngle = (point) => {
@@ -236,14 +236,9 @@ Reflect.apply(ref_addEventListener, outer, ['keydown', handleKeydown]);
 
 let tickerAttached = false;
 
-function getDistance(x1, y1, x2, y2) {
-  return (x1 - x2) ** 2 + (y1 - y2) ** 2;
-}
-
 function calcAngle(playerPos, mePos) {
   const dx = mePos.x - playerPos.x;
   const dy = mePos.y - playerPos.y;
-
   return Math.atan2(dy, dx);
 }
 
@@ -259,20 +254,37 @@ function predictPosition(enemy, currentPlayer) {
 
   const history = state.previousEnemies_[enemyId] ?? (state.previousEnemies_[enemyId] = []);
   history.push([now, { ...enemyPos }]);
-  if (history.length > 20) history.shift();
+  if (history.length > 60) history.shift(); // Increased from 20 to 60 for better velocity history
 
-  if (history.length < 20) {
+  // Need at least 10 frames for stable velocity estimation
+  if (history.length < 10) {
     return gameManager.game[translations.camera_][translations.pointToScreen_]({
       x: enemyPos.x,
       y: enemyPos.y,
     });
   }
 
-  const deltaTime = (now - history[0][0]) / 1000;
+  // Use last 30 frames for more stable velocity estimation
+  const numFrames = Math.min(30, history.length);
+  const deltaTime = (now - history[history.length - numFrames][0]) / 1000;
+  
+  if (deltaTime < 0.001) {
+    return gameManager.game[translations.camera_][translations.pointToScreen_]({
+      x: enemyPos.x,
+      y: enemyPos.y,
+    });
+  }
+
+  const oldPos = history[history.length - numFrames][1];
   const velocity = {
-    x: (enemyPos.x - history[0][1].x) / deltaTime,
-    y: (enemyPos.y - history[0][1].y) / deltaTime,
+    x: (enemyPos.x - oldPos.x) / deltaTime,
+    y: (enemyPos.y - oldPos.y) / deltaTime,
   };
+
+  // Clamp velocity to reasonable values (prevents spikes from teleports)
+  const maxVel = 50;
+  velocity.x = Math.max(-maxVel, Math.min(maxVel, velocity.x));
+  velocity.y = Math.max(-maxVel, Math.min(maxVel, velocity.y));
 
   const weapon = findWeapon(currentPlayer);
   const bullet = findBullet(weapon);
@@ -281,37 +293,43 @@ function predictPosition(enemy, currentPlayer) {
   const { x: vex, y: vey } = velocity;
   const dx = enemyPos.x - currentPlayerPos.x;
   const dy = enemyPos.y - currentPlayerPos.y;
+  const distSqr = dx * dx + dy * dy;
   const vb = bulletSpeed;
 
-  const a = vb ** 2 - vex ** 2 - vey ** 2;
+  // Improved ballistic calculation using quadratic formula
+  const a = vb * vb - vex * vex - vey * vey;
   const b = -2 * (vex * dx + vey * dy);
-  const c = -(dx ** 2) - dy ** 2;
+  const c = -distSqr;
 
-  let t;
+  let t = 0;
 
   if (Math.abs(a) < 1e-6) {
-    t = -c / b + ping;
-  } else {
-    const discriminant = b ** 2 - 4 * a * c;
-    if (discriminant < 0) {
-      return gameManager.game[translations.camera_][translations.pointToScreen_]({
-        x: enemyPos.x,
-        y: enemyPos.y,
-      });
+    // Linear case: bullet travels at same speed as target
+    if (Math.abs(b) > 1e-6) {
+      t = -c / b + ping;
     }
-
-    const sqrtD = Math.sqrt(discriminant);
-    const t1 = (-b - sqrtD) / (2 * a);
-    const t2 = (-b + sqrtD) / (2 * a);
-    t = (Math.min(t1, t2) > 0 ? Math.min(t1, t2) : Math.max(t1, t2)) + ping;
-
-    if (t < 0 || t > 5) {
-      return gameManager.game[translations.camera_][translations.pointToScreen_]({
-        x: enemyPos.x,
-        y: enemyPos.y,
-      });
+  } else {
+    const discriminant = b * b - 4 * a * c;
+    if (discriminant >= 0) {
+      const sqrtD = Math.sqrt(discriminant);
+      const t1 = (-b - sqrtD) / (2 * a);
+      const t2 = (-b + sqrtD) / (2 * a);
+      
+      // Choose smallest positive time
+      if (t1 > 0 && t2 > 0) {
+        t = Math.min(t1, t2);
+      } else if (t1 > 0) {
+        t = t1;
+      } else if (t2 > 0) {
+        t = t2;
+      }
+      
+      t += ping;
     }
   }
+
+  // Clamp travel time to reasonable range
+  t = Math.max(0, Math.min(t, 5));
 
   const predictedPos = {
     x: enemyPos.x + vex * t * predictionMultiplier,
@@ -328,6 +346,10 @@ function findTarget(players, me) {
   let enemy = null;
   let minDistance = Infinity;
 
+  const mousePos = gameManager.game[translations.input_].mousePos;
+  const mouseX = mousePos._x;
+  const mouseY = mousePos._y;
+
   for (const player of players) {
     if (!player.active) continue;
     if (player[translations.netData_][translations.dead_]) continue;
@@ -341,12 +363,10 @@ function findTarget(players, me) {
       y: player[translations.visualPos_].y,
     });
 
-    const distance = getDistance(
-      screenPos.x,
-      screenPos.y,
-      gameManager.game[translations.input_].mousePos._x,
-      gameManager.game[translations.input_].mousePos._y
-    );
+    // Use Euclidean distance instead of squared distance for more accurate targeting
+    const dx = screenPos.x - mouseX;
+    const dy = screenPos.y - mouseY;
+    const distance = Math.hypot(dx, dy);
 
     if (distance < minDistance) {
       minDistance = distance;
@@ -364,6 +384,8 @@ function findClosestTarget(players, me) {
   let enemy = null;
   let minDistance = Infinity;
 
+  const mePos = me[translations.visualPos_];
+
   for (const player of players) {
     if (!player.active) continue;
     if (player[translations.netData_][translations.dead_]) continue;
@@ -372,9 +394,10 @@ function findClosestTarget(players, me) {
     if (!meetsLayerCriteria(player.layer, localLayer, isLocalOnBypassLayer)) continue;
     if (findTeam(player) === meTeam) continue;
 
-    const mePos = me[translations.visualPos_];
     const playerPos = player[translations.visualPos_];
-    const distance = getDistance(mePos.x, mePos.y, playerPos.x, playerPos.y);
+    const dx = mePos.x - playerPos.x;
+    const dy = mePos.y - playerPos.y;
+    const distance = Math.hypot(dx, dy);
 
     if (distance < minDistance) {
       minDistance = distance;
@@ -543,7 +566,7 @@ function aimbotTicker() {
 
         const isTargetShootable =
           !settings.aimbot_.wallcheck_ || canCastToPlayer(me, enemy, weapon, bullet);
-        console.log(canEngageAimbot);
+        
         if (
           canEngageAimbot &&
           (settings.aimbot_.enabled_ || (settings.meleeLock_.enabled_ && distanceToEnemy <= 8))

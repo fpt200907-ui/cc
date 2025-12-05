@@ -59,6 +59,12 @@ const Visuals = ({ settings, onSettingChange }) => {
           checked={settings.esp_.players_}
           onChange={(v) => onSettingChange((s) => (s.esp_.players_ = v))}
         />
+        <Checkbox
+          id="player-boxes"
+          label="Player Boxes"
+          checked={settings.esp_.boxes_}
+          onChange={(v) => onSettingChange((s) => (s.esp_.boxes_ = v))}
+        />
 
         <div className="section-title">Grenades</div>
         <div className="subgroup">

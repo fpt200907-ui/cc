@@ -8,8 +8,10 @@ export const v2 = {
   length_: (v) => Math.sqrt(v.x * v.x + v.y * v.y),
   lengthSqr_: (v) => v.x * v.x + v.y * v.y,
   normalize_: (v) => {
-    const len = Math.sqrt(v.x * v.x + v.y * v.y);
-    return len > 0.0001 ? { x: v.x / len, y: v.y / len } : { x: 1, y: 0 };
+    const lenSqr = v.x * v.x + v.y * v.y;
+    if (lenSqr < 0.00001) return { x: 1, y: 0 };
+    const len = Math.sqrt(lenSqr);
+    return { x: v.x / len, y: v.y / len };
   },
   perp_: (v) => ({ x: -v.y, y: v.x }),
   distance_: (a, b) => Math.hypot(b.x - a.x, b.y - a.y),
@@ -22,13 +24,26 @@ export const v2 = {
     x: a.x + (b.x - a.x) * t,
     y: a.y + (b.y - a.y) * t,
   }),
-  rotate_: (v, angle) => ({
-    x: v.x * Math.cos(angle) - v.y * Math.sin(angle),
-    y: v.x * Math.sin(angle) + v.y * Math.cos(angle),
-  }),
+  rotate_: (v, angle) => {
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    return {
+      x: v.x * cos - v.y * sin,
+      y: v.x * sin + v.y * cos,
+    };
+  },
+  angle_: (v) => Math.atan2(v.y, v.x),
+  cross_: (a, b) => a.x * b.y - a.y * b.x,
 
-  easeOutCubic_: (t) => 1 - (1 - t) ** 3,
-  easeInOutCubic_: (t) => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2,
+  easeOutCubic_: (t) => {
+    const u = 1 - t;
+    return 1 - u * u * u;
+  },
+  easeInOutCubic_: (t) => {
+    if (t < 0.5) return 4 * t * t * t;
+    const u = -2 * t + 2;
+    return 1 - u * u * u / 2;
+  },
   smoothstep_: (t) => t * t * (3 - 2 * t),
   clamp01_: (value) => Math.max(0, Math.min(1, value)),
   clamp_: (value, min, max) => Math.max(min, Math.min(max, value)),
@@ -114,7 +129,7 @@ export const collisionHelpers = {
     return null;
   },
 
-  // New: Fast raycast for aimbot
+  // Fast raycast for aimbot
   raycast_: (origin, direction, maxDistance = Infinity) => {
     return (collider) => {
       if (!collider) return null;
@@ -124,11 +139,14 @@ export const collisionHelpers = {
     };
   },
 
-  // New: Check if point is visible from another point
+  // Check if point is visible from another point (fast early-exit)
   isVisible_: (from, to, obstacles) => {
     if (!obstacles || obstacles.length === 0) return true;
-    const dir = v2.normalize_(v2.sub_(to, from));
-    const distance = v2.distance_(from, to);
+    const diff = v2.sub_(to, from);
+    const distSqr = v2.lengthSqr_(diff);
+    if (distSqr < 0.0001) return true;
+    const distance = Math.sqrt(distSqr);
+    const dir = v2.mul_(diff, 1 / distance);
     const raycast = collisionHelpers.raycast_(from, dir, distance);
     
     for (const obstacle of obstacles) {

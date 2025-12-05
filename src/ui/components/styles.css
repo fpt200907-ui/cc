@@ -250,19 +250,27 @@
   position: relative;
 }
 .risky-label {
-  color: #ff3232;
+  color: #ff4757;
   font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.03125rem;
-  animation: risky-glow 2s ease-in-out infinite;
+  letter-spacing: 0.05em;
+  background: rgba(255, 71, 87, 0.15);
+  padding: 0.25rem 0.375rem;
+  border-radius: 0.25rem;
+  border: 1px solid rgba(255, 71, 87, 0.3);
+  display: inline-block;
+  animation: risky-glow 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
+
 @keyframes risky-glow {
   0%,
   100% {
-    text-shadow: 0 0 0.125rem rgba(255, 50, 50, 0.4);
+    box-shadow: 0 0 8px rgba(255, 71, 87, 0.3), inset 0 0 4px rgba(255, 71, 87, 0.1);
+    text-shadow: 0 0 4px rgba(255, 71, 87, 0.4);
   }
   50% {
-    text-shadow: 0 0 0.3rem rgba(255, 50, 50, 0.7);
+    box-shadow: 0 0 16px rgba(255, 71, 87, 0.5), inset 0 0 8px rgba(255, 71, 87, 0.15);
+    text-shadow: 0 0 8px rgba(255, 71, 87, 0.6);
   }
 }
 .section-title .checkbox-item {
@@ -342,79 +350,130 @@
   gap: 0.375rem;
 }
 .checkbox-item {
-  border: var(--border-width) solid rgba(255, 255, 255, 0.1);
+  border: var(--border-width) solid rgba(255, 255, 255, 0.12);
   display: inline-flex;
   align-items: center;
-  padding: 0.375rem 0.5rem 0.375rem 0.5rem;
-  border-radius: var(--border-radius);
-  transition: all var(--transition-duration) ease;
+  padding: 0.5rem 0.625rem 0.5rem 0.625rem;
+  border-radius: 0.5rem;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: pointer;
   width: fit-content;
-  background-color: rgba(255, 255, 255, 0.03);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 100%);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+  gap: 0.375rem;
 }
 .checkbox-item:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.15);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
+  border-color: rgba(255, 255, 255, 0.2);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 .checkbox-item:active {
-  background: rgba(255, 255, 255, 0.03);
+  transform: translateY(0);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
 }
 .checkbox-item-label {
-  color: #ddd;
+  color: #e0e0e0;
   font-size: 0.8125rem;
-  margin-left: 0.5rem;
+  margin-left: 0.25rem;
   cursor: pointer;
   pointer-events: none;
+  font-weight: 500;
+  letter-spacing: 0.3px;
 }
 .checkbox {
   appearance: none;
-  width: 1rem;
-  height: 1rem;
-  border: none;
-  border-radius: 25%;
-  background: radial-gradient(circle at 35% 35%, #6a6a6a, #4d4d4d, #3d3d3d, #2a2a2a);
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  border-radius: 0.375rem;
+  background: linear-gradient(135deg, #3d3d4d 0%, #2a2a32 100%);
   box-shadow:
-    0 var(--shadow-size) calc(var(--shadow-size) * 3) rgba(0, 0, 0, var(--shadow-opacity)),
-    inset calc(var(--shadow-size) * -1) calc(var(--shadow-size) * -1) calc(var(--shadow-size) * 2)
-      rgba(0, 0, 0, var(--shadow-opacity)),
-    inset var(--shadow-size) var(--shadow-size) var(--shadow-size) rgba(255, 255, 255, 0.1);
+    0 2px 8px rgba(0, 0, 0, 0.3),
+    inset 0 1px 2px rgba(255, 255, 255, 0.05),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.3);
   cursor: pointer;
   position: relative;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
+
 .checkbox::before {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 25%;
-  background: radial-gradient(circle at 35% 35%, #7a7a7a, #5d5d5d, #4d4d4d, #3a3a3a);
+  border-radius: 0.375rem;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
   opacity: 0;
-  transition: opacity var(--transition-duration) ease-out;
+  transition: opacity 0.2s ease-out;
 }
+
 .checkbox:hover:not(.checkbox-checked)::before {
   opacity: 1;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.08) 100%);
 }
+
 .checkbox-checked {
-  background: radial-gradient(circle at 35% 35%, #8ef592, #6edb72, #4fb052, #3a8a3d);
+  background: linear-gradient(135deg, #7ee582 0%, #5ecb62 100%);
+  border-color: #6edb72;
   box-shadow:
-    0 var(--shadow-size) calc(var(--shadow-size) * 3) rgba(0, 0, 0, var(--shadow-opacity)),
-    inset calc(var(--shadow-size) * -1) calc(var(--shadow-size) * -1) calc(var(--shadow-size) * 2)
-      rgba(0, 0, 0, var(--shadow-opacity)),
-    inset var(--shadow-size) var(--shadow-size) var(--shadow-size) rgba(255, 255, 255, 0.3),
-    0 0 var(--glow-size) rgba(110, 219, 114, var(--glow-opacity));
+    0 0 12px rgba(110, 219, 114, 0.4),
+    inset 0 1px 2px rgba(255, 255, 255, 0.4),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.2),
+    0 4px 12px rgba(110, 219, 114, 0.2);
 }
+
 .checkbox-checked::before {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 25%;
-  background: radial-gradient(circle at 35% 35%, #7ee582, #5ecb62, #3fa042, #2a7a2d);
+  border-radius: 0.375rem;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.05) 100%);
   opacity: 0;
-  transition: opacity var(--transition-duration) ease-out;
+  transition: opacity 0.2s ease-out;
 }
+
 .checkbox-checked:hover::before {
   opacity: 1;
+}
+
+.checkbox-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.checkbox-visual {
+  position: absolute;
+  width: 1.125rem;
+  height: 1.125rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.checkbox-checkmark {
+  width: 0.75rem;
+  height: 0.75rem;
+  color: #fff;
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.3));
+  animation: checkboxCheck 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes checkboxCheck {
+  0% {
+    transform: scale(0) rotate(-45deg);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+    opacity: 1;
+  }
 }
 .slider-container {
   display: flex;

@@ -43,10 +43,6 @@ export const defaultSettings = {
     enabled_: true,
     autoMelee_: false,
   },
-  mobileMovement_: {
-    enabled_: false,
-    smooth_: 50,
-  },
   autoFire_: {
     enabled_: true,
   },
@@ -61,6 +57,7 @@ export const defaultSettings = {
     visibleNametags_: true,
     enabled_: true,
     players_: true,
+    boxes_: true,
     grenades_: {
       explosions_: true,
       trajectory_: true,
@@ -112,11 +109,6 @@ const settingsKeys = {
     enabled_: '󠁧',
     autoMelee_: '󠁢',
   },
-  mobileMovement_: {
-    _k: '󠁠',
-    enabled_: '󠄇',
-    smooth_: '󠄧',
-  },
   autoFire_: {
     _k: '󠄸',
     enabled_: '󠄴',
@@ -134,6 +126,7 @@ const settingsKeys = {
     visibleNametags_: '󠇓',
     enabled_: '󠇥',
     players_: '󠇯',
+    boxes_: '󠇰',
     flashlights_: {
       _k: '󠇮',
       own_: '󠅬',
